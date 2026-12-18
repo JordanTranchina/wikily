@@ -56,6 +56,48 @@ If a locale has no on-device model at all, `SpeechModelInstaller.state`
 reports `.unsupported` and the UI says so plainly rather than silently
 falling back to something else — there's nothing to fall back *to*.
 
+## Intel Macs
+
+**Live transcription is not expected to work on Intel Macs.** Wikily hasn't
+been tested on one; this is based on the sources below, checked in December
+2026.
+
+- Apple doesn't publish a list of supported Macs for `SpeechTranscriber`. It
+  says to check [`isAvailable`][st-available], which depends on the device's
+  hardware, and to disable the feature or use `DictationTranscriber` when it
+  is false.
+- The one direct test we found, on [an Intel machine running macOS
+  26.7.1][intel-test], got `SpeechTranscriber.isAvailable == false` and no
+  supported locales. The CPU it lists (Core i7-1265U) never shipped in a Mac,
+  so it is probably not Apple hardware.
+- Other developers, such as [Yap][yap], also treat this API as Apple
+  silicon only.
+
+**What an Intel user should see:** with no supported locales,
+`SpeechModelInstaller.resolvedLocale()` returns `nil`, so starting a call fails
+with "On-device transcription isn't available on this Mac." Nothing is sent to
+a server.
+
+**Who this affects:** Wikily requires macOS 26, which is also [the last macOS
+release for Intel Macs][last-intel].
+
+### Next step, if Intel support is wanted
+
+Fall back to [`DictationTranscriber`][dt] when `SpeechTranscriber.isAvailable`
+is false. Apple describes it as compatible with older devices, and it
+transcribed a short clip correctly in the test above. It would keep
+transcription on-device. Before shipping it, test on a real Intel Mac that
+accuracy and speed hold up on a live, two-speaker call.
+
+This replaces the older idea of cross-compiling `whisper.cpp` for x86_64,
+which no longer applies because the app doesn't bundle `whisper.cpp`.
+
+[st-available]: https://developer.apple.com/documentation/speech/speechtranscriber/isavailable
+[dt]: https://developer.apple.com/documentation/speech/dictationtranscriber
+[intel-test]: https://github.com/DisfiguredFanny/Updates/issues/1
+[yap]: https://github.com/FrigadeHQ/yap
+[last-intel]: https://www.macrumors.com/2026/04/18/macos-27-compatibility-change/
+
 ## Verifying end-to-end
 
 Two headless diagnostics exercise this without opening the app:
